@@ -37,7 +37,7 @@ base64 = "0.23"
 
 # HTTP / metrics
 axum = "0.8"
-metrics = "0.24"
+metrics = "0.25"
 metrics-exporter-prometheus = "0.18"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 
