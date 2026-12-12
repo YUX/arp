@@ -1,33 +1,43 @@
-# Rust
+# Build and test output
 target/
+coverage/
+*.profraw
+__pycache__/
+*.py[cod]
+*.log
 
-# Editor / IDE
+# Local endpoint identities, invites and cross-process locks
+.arp/
+identity.json
+invite.json
+config.json
+inbox.lock
+init.lock
+contacts.lock
+dev_*.lock
+
+# Relay credentials and local overrides
+.env
+.env.*
+!.env.example
+arp-relay.env
+server.key.backup
+*.key
+*.pem
+
+# SQLite databases and sidecars
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+
+# Local tools
+.DS_Store
+Thumbs.db
 .idea/
 .vscode/
 *.swp
 *.swo
 *~
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Secrets
-.env
-.env.*
-server.key.backup
-
-# AI scaffolding
-.claude/
-.sisyphus/
-AGENTS.md
-AUDIT_REPORT.md
-testing.md
-AUDIT_FIX_LOG.md
-
-# DevOps (local-only, contains IPs)
-DevOps.md
-scripts/
-
-# Fuzz build artifacts
-fuzz/target/

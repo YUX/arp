@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$(dirname "$0")/zig-cc" -target x86_64-linux-musl "$@"

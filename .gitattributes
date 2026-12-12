@@ -1,0 +1,6 @@
+* text=auto
+*.rs text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+scripts/zig-* text eol=lf
+*.service text eol=lf

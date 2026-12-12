@@ -3,233 +3,52 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  check:
-    name: Check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  workspace:
+    name: Workspace (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: clippy, rustfmt
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: shellcheck scripts/*.sh scripts/zig-*
+        if: runner.os == 'Linux'
+      - run: scripts/check.sh
 
-      - uses: Swatinem/rust-cache@v2
-
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-
-      - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
-      - run: cargo deny check
-
-  msrv:
-    name: MSRV Check
+  dependencies:
+    name: Dependency policy
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          toolchain: 1.88
-
-      - uses: Swatinem/rust-cache@v2
-
-      - run: cargo check --workspace
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb137d7af7e4fb67e5f82a49c4fce4fad40782fe # v2.0.20
+        with:
+          arguments: --locked
 
   coverage:
-    name: Code Coverage
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: llvm-tools-preview
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov --locked
-
-      - name: Generate coverage
-        # cargo-llvm-cov replaces cargo-tarpaulin: tarpaulin's default ptrace
-        # engine segfaults on the arps integration tests with tokio-tungstenite
-        # 0.30 (aws-lc assembly under ptrace), and its --engine llvm under-reports
-        # (~38% vs ~52% for the same suite). Current baseline: 52.5% lines.
-        run: |
-          mkdir -p coverage
-          cargo llvm-cov --workspace --cobertura --output-path coverage/cobertura.xml --fail-under-lines 50
-
-      - name: Upload coverage
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: coverage/cobertura.xml
-
-  audit:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/audit@v1
-
-  build-arpc:
-    name: Build arpc (${{ matrix.target }})
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check]
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            binary: arpc-linux-x86_64
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-latest
-            binary: arpc-linux-aarch64
-            cross: true
-          - target: x86_64-apple-darwin
-            runner: macos-14
-            binary: arpc-darwin-x86_64
-          - target: aarch64-apple-darwin
-            runner: macos-latest
-            binary: arpc-darwin-aarch64
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-
-      - name: Install cross
-        if: matrix.cross
-        run: cargo install cross --locked
-
-      - name: Build arpc
-        run: |
-          if [ "${{ matrix.cross }}" = "true" ]; then
-            cross build --release --target ${{ matrix.target }} -p arpc
-          else
-            cargo build --release --target ${{ matrix.target }} -p arpc
-          fi
-
-      - name: Package
-        run: |
-          cp target/${{ matrix.target }}/release/arpc ${{ matrix.binary }}
-          if command -v sha256sum >/dev/null 2>&1; then
-            sha256sum ${{ matrix.binary }} > ${{ matrix.binary }}.sha256
-          else
-            shasum -a 256 ${{ matrix.binary }} > ${{ matrix.binary }}.sha256
-          fi
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.binary }}
-          path: |
-            ${{ matrix.binary }}
-            ${{ matrix.binary }}.sha256
-
-  build-arps:
-    name: Build arps (${{ matrix.target }})
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check]
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
-            binary: arps-linux-x86_64
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-latest
-            binary: arps-linux-aarch64
-            cross: true
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}-arps
-
-      - name: Install cross
-        if: matrix.cross
-        run: cargo install cross --locked
-
-      - name: Build arps
-        run: |
-          if [ "${{ matrix.cross }}" = "true" ]; then
-            cross build --release --target ${{ matrix.target }} -p arps
-          else
-            cargo build --release --target ${{ matrix.target }} -p arps
-          fi
-
-      - name: Package
-        run: |
-          cp target/${{ matrix.target }}/release/arps ${{ matrix.binary }}
-          sha256sum ${{ matrix.binary }} > ${{ matrix.binary }}.sha256
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.binary }}
-          path: |
-            ${{ matrix.binary }}
-            ${{ matrix.binary }}.sha256
-
-  release:
-    name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-arpc, build-arps, audit]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: actions/download-artifact@v8
-        with:
-          merge-multiple: true
-
-      - name: Sign release artifacts
-        if: env.RELEASE_SIGNING_KEY != ''
-        env:
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: cargo run --manifest-path crates/arp-common/Cargo.toml --example sign -- arpc-linux-x86_64 arpc-linux-aarch64 arpc-darwin-x86_64 arpc-darwin-aarch64 arps-linux-x86_64 arps-linux-aarch64
-
-      - name: Create release
-        uses: softprops/action-gh-release@v3
-        with:
-          generate_release_notes: true
-          files: |
-            arpc-*
-            arps-*
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview
+      - run: cargo install cargo-llvm-cov --locked
+      - run: cargo llvm-cov --locked --workspace --summary-only --fail-under-lines 50

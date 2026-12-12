@@ -1,0 +1,53 @@
+# /etc/systemd/system/arp-relay.service
+# Public relay service unit. Static musl binary, dedicated user, hardened.
+# See deploy/README.md for installation and access controls.
+
+[Unit]
+Description=ARP public relay (ciphertext store-and-forward)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arp-relay
+Group=arp-relay
+Environment=ARP_RELAY_ADDR=127.0.0.1:8090
+Environment=ARP_RELAY_DB=/var/lib/arp-relay/relay.db
+Environment=ARP_RELAY_NAME=arp-relay
+Environment=RUST_LOG=arp_relay=info
+# Optional, root-owned 0600. Keep credentials out of the readable unit.
+EnvironmentFile=-/etc/arp-relay.env
+StateDirectory=arp-relay
+StateDirectoryMode=0700
+ExecStart=/usr/local/bin/arp-relay
+Restart=on-failure
+RestartSec=2
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+# Resource bounds: a public relay must not be able to exhaust the host.
+MemoryMax=512M
+TasksMax=256
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

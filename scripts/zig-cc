@@ -1,0 +1,15 @@
+#!/bin/bash
+# cc-rs passes the full Rust target triple. Zig expects the short form.
+# At link time Zig supplies the musl startup objects itself and ignores
+# the legacy linker optimization switch emitted by rustc.
+set -eu
+out=()
+for arg in "$@"; do
+  case "$arg" in
+    --target=x86_64-unknown-linux-musl) arg=--target=x86_64-linux-musl ;;
+    --target=aarch64-unknown-linux-musl) arg=--target=aarch64-linux-musl ;;
+    *self-contained*crt*.o|-Wl,--fix-cortex-a53-843419|-Wl,-O1) continue ;;
+  esac
+  out+=("$arg")
+done
+exec zig cc "${out[@]}"

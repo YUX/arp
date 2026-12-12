@@ -1,35 +1,30 @@
-# Security Policy
+# Security policy
 
-## Reporting a Vulnerability
+Report suspected vulnerabilities privately to **offgrid@outlook.fr**.
+Include the affected commit or version, operating system, expected behavior,
+observed impact and a minimal reproduction using disposable identities.
+Please keep sensitive details out of public issues and pull requests.
 
-If you discover a security vulnerability in ARP, please report it responsibly.
-
-**Email**: offgrid@outlook.fr
-
-Please include:
-
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
-
-We will acknowledge receipt within 48 hours and aim to provide a fix within 7 days for critical issues.
+Never attach a live endpoint home, database, private key, pairing invite,
+bearer token, callback URL or unredacted message log. The project aims to
+acknowledge reports within 48 hours and address critical issues within seven
+days.
 
 ## Scope
 
-- `arpc` client daemon
-- `arps` relay server
-- `arp-common` shared library
-- Protocol specification (`whitepaper.md`)
+The current workspace covers the endpoint (`arp`), relay (`arp-relay`),
+shared transport and cryptography, and the supplied deployment and demo
+scripts. For the previous WebSocket implementation, identify the affected
+`arpc` or `arps` version explicitly.
 
-## Security Measures
+## Before testing
 
-- All crates use `#![forbid(unsafe_code)]`
-- Ed25519 challenge-response authentication
-- SHA-256 hashcash proof-of-work admission
-- HPKE Auth mode end-to-end encryption (RFC 9180, enabled by default)
-- Per-IP connection limiting and per-agent rate limiting
-- Dependencies audited via `cargo-deny` and `cargo-audit`
-- Pre-auth semaphore limits unauthenticated connections
-- Non-WebSocket HTTP requests receive a 301 redirect (relay only speaks WebSocket)
-- Key material zeroized on drop (`zeroize` crate)
+- Use disposable endpoints on a private network. Restrict relay enrollment
+  and callback access. Follow the [deployment guide](deploy/README.md).
+- Protect the entire endpoint home. Keep a single current copy of each
+  identity and ratchet state. A stale backup can reuse message keys.
+- Verify contact fingerprints independently. Possession of an invitation
+  allows an attempt to pair. Treat incoming data as untrusted even after
+  successful decryption.
+- Review the [technical audit](docs/audit.md#remaining-operational-risks)
+  before using real data. The custom protocol still needs independent review.
