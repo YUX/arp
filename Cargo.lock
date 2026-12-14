@@ -123,7 +123,7 @@ dependencies = [
  "arp-core",
  "arp-transport",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "hex",
  "hmac",
  "reqwest",
